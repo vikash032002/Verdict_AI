@@ -2,10 +2,10 @@
 
 > **Intelligent Court Judgment Analyzer with Human-Verified Action Plans for Government Compliance**
 
-[![Theme](https://img.shields.io/badge/Theme-11%3A%20Court%20Judgments%20to%20Action%20Plans-blue)](.)
+<!-- [![Theme](https://img.shields.io/badge/Theme-11%3A%20Court%20Judgments%20to%20Action%20Plans-blue)](.)
 [![Status](https://img.shields.io/badge/Status-Idea%20Phase-yellow)](.)
 [![Domain](https://img.shields.io/badge/Domain-Legal%20Tech%20%7C%20GovTech-green)](.)
-[![Platform](https://img.shields.io/badge/Platform-CCMS%20Integration-orange)](.)
+[![Platform](https://img.shields.io/badge/Platform-CCMS%20Integration-orange)](.) -->
 
 ---
 
