@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from typing import Any, Iterable
 
-import httpx
+import google.generativeai as genai
 
 from ..config import settings
 
@@ -66,31 +67,99 @@ def analyze_judgment_with_gemini(judgment_text: str) -> dict:
     if not settings.gemini_api_key:
         raise RuntimeError("GEMINI_API_KEY not set (configure `gemini_api_key`).")
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{settings.gemini_model}:generateContent"
-    )
+    genai.configure(api_key=settings.gemini_api_key)
 
-    payload = {
-        "systemInstruction": {"parts": [{"text": EXTRACTION_SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": judgment_text}]}],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 4000},
+    generation_config: dict[str, Any] = {
+        "temperature": 0.2,
+        "max_output_tokens": 4000,
     }
 
-    with httpx.Client(timeout=60.0) as client:
-        res = client.post(url, params={"key": settings.gemini_api_key}, json=payload)
-        res.raise_for_status()
-        data = res.json()
+    def _normalize_model_name(name: str) -> str:
+        normalized = (name or "").strip()
+        if normalized.startswith("models/"):
+            normalized = normalized[len("models/") :]
+        return normalized
 
-    text_parts: list[str] = []
-    for cand in data.get("candidates", []):
-        content = cand.get("content") or {}
-        for part in content.get("parts") or []:
-            if isinstance(part, dict) and isinstance(part.get("text"), str):
-                text_parts.append(part["text"])
+    requested_model = _normalize_model_name(settings.gemini_model)
 
-    combined = "\n".join(text_parts).strip()
-    if not combined:
+    def _try_create_model(model_name: str) -> tuple[Any, bool]:
+        try:
+            # Newer google-generativeai versions support `system_instruction`.
+            return (
+                genai.GenerativeModel(
+                    model_name=_normalize_model_name(model_name),
+                    system_instruction=EXTRACTION_SYSTEM_PROMPT,
+                    generation_config=generation_config,
+                ),
+                True,
+            )
+        except TypeError:
+            # Older versions don't. We'll inline the "system" content into the prompt.
+            return (
+                genai.GenerativeModel(
+                    model_name=_normalize_model_name(model_name),
+                    generation_config=generation_config,
+                ),
+                False,
+            )
+
+    def _list_available_model_names() -> list[str]:
+        try:
+            models = genai.list_models()
+        except Exception:
+            return []
+        names: list[str] = []
+        for m in models or []:
+            name = getattr(m, "name", None)
+            if isinstance(name, str) and name:
+                names.append(_normalize_model_name(name))
+        return sorted(set(names))
+
+    def _pick_fallback_model(available: Iterable[str]) -> str | None:
+        available_list = list(available)
+        if requested_model in available_list:
+            return requested_model
+        for candidate in ("gemini-1.5-flash", "gemini-1.5-pro", "gemini-pro"):
+            for name in available_list:
+                if name == candidate or name.startswith(candidate + "-"):
+                    return name
+        return available_list[0] if available_list else None
+
+    model, supports_system_instruction = _try_create_model(requested_model)
+
+    prompt: Any
+    if supports_system_instruction:
+        prompt = judgment_text
+    else:
+        prompt = f"{EXTRACTION_SYSTEM_PROMPT}\n\nJUDGMENT TEXT:\n{judgment_text}"
+
+    try:
+        response = model.generate_content(prompt)
+    except Exception as e:
+        # Common case: model name not found (HTTP 404 under the hood).
+        msg = str(e)
+        if "404" in msg or "Not Found" in msg or "not found" in msg.lower():
+            available = _list_available_model_names()
+            fallback = _pick_fallback_model(available)
+            if fallback and fallback != requested_model:
+                model, supports_system_instruction = _try_create_model(fallback)
+                if supports_system_instruction:
+                    prompt = judgment_text
+                else:
+                    prompt = f"{EXTRACTION_SYSTEM_PROMPT}\n\nJUDGMENT TEXT:\n{judgment_text}"
+                response = model.generate_content(prompt)
+            else:
+                hint = (
+                    f"Configured model '{settings.gemini_model}' looks invalid. "
+                    f"Available models: {available!r}" if available else
+                    f"Configured model '{settings.gemini_model}' looks invalid, and listing models failed."
+                )
+                raise RuntimeError(hint) from e
+        else:
+            raise
+
+    text_content = getattr(response, "text", None)
+    if not text_content:
         raise ValueError("Empty response from Gemini")
-    return _extract_json(combined)
-
+    
+    return _extract_json(text_content)

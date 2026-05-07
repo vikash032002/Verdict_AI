@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:15
+    env_file: .env
     environment:
       - POSTGRES_DB=verdict_ai
       - POSTGRES_USER=verdict_ai
@@ -9,28 +10,34 @@ services:
       - "5432:5432"
     volumes:
       - verdict_ai_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verdict_ai -d verdict_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   backend:
     image: verdict-ai-backend:local
     build:
       context: ./backend
       dockerfile: Dockerfile
+    env_file: .env
     ports:
       - "8000:8000"
     environment:
       - UVICORN_HOST=0.0.0.0
       - UVICORN_PORT=8000
       - DATABASE_URL=postgresql+psycopg://verdict_ai:verdict_ai@postgres:5432/verdict_ai
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   frontend:
     image: verdict-ai-frontend:local
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    env_file: .env
     ports:
       - "3000:3000"
     environment:

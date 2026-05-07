@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     auto_create_db: bool = True
     uploads_dir: str = "./uploads"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-1.5-pro"
+    gemini_model: str = "gemini-1.5-flash"
 
 
 settings = Settings()
