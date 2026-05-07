@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=verdict_ai
+      - POSTGRES_USER=verdict_ai
+      - POSTGRES_PASSWORD=verdict_ai
+    ports:
+      - "5432:5432"
+    volumes:
+      - verdict_ai_pg:/var/lib/postgresql/data
+
+  backend:
+    image: verdict-ai-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - UVICORN_HOST=0.0.0.0
+      - UVICORN_PORT=8000
+      - DATABASE_URL=postgresql+psycopg://verdict_ai:verdict_ai@postgres:5432/verdict_ai
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    depends_on:
+      - postgres
+
+  frontend:
+    image: verdict-ai-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-change-me}
+    depends_on:
+      - backend
+
+volumes:
+  verdict_ai_pg:

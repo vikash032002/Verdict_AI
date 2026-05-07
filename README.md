@@ -9,6 +9,54 @@
 
 ---
 
+## 🧪 Prototype (Next.js + FastAPI)
+
+This repo now includes a working scaffold for a clickable prototype:
+
+- **Frontend**: `frontend/` (Next.js + TypeScript) on `http://localhost:3000`
+- **Backend**: `backend/` (FastAPI) on `http://localhost:8000`
+
+### Quickstart (local dev)
+
+Backend:
+
+```bash
+cd backend
+python -m venv .venv
+.venv\\Scripts\\activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Frontend:
+
+```bash
+cd frontend
+copy .env.example .env.local
+npm install
+npm run dev
+```
+
+### Quickstart (Docker)
+
+```bash
+docker compose up --build
+```
+
+### Current API contract (prototype)
+
+- `GET /api/health`
+- `POST /api/judgments/upload` (multipart PDF upload → text extraction → Gemini JSON extraction → stores DB records)
+- `GET /api/judgments/{id}/review` (judgment + extracted elements + action plan)
+- `POST /api/judgments/{id}/verify` (Approve/Edit/Reject an extracted element; audit log written)
+- `GET /api/dashboard` (returns ONLY verified action plans)
+
+### Prototype scope (what’s next)
+
+- PDF highlighting with bbox overlays (react-pdf + coordinates from extractor)
+- NextAuth officer login + `verified_by` attribution in audit logs
+- Better deadline calculations (holidays + limitation rules)
+
 ## 📌 Table of Contents
 
 - [The Problem](#-the-problem)
@@ -256,4 +304,4 @@ The result: fewer missed deadlines, fewer contempt proceedings, and a government
 
 ---
 
-*Last updated: April 30, 2026*
+*Last updated: May 7, 2026*
